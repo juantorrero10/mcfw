@@ -1,6 +1,7 @@
 #define BUFFERS_IMPLEMENTATION
 #define ARENA_IMPLEMENTATION
 #include <private/mcfw.h>
+#include <signal.h>
 
 
 mcfw_arg_config ARG_FLAGS = {0};
@@ -19,6 +20,7 @@ static void parse_args(int argc, const char** argv);
 
 
 int main(int argc, const char** argv) {
+    signal(SIGPIPE, SIG_IGN);
 
     parse_args(argc, argv);
     g_app_config = load_config();

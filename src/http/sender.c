@@ -145,7 +145,6 @@ SendError sender_push(HttpSender* str, uint64_t timeout, bool send_body) {
                     mlog_warn("couldn't send to client: %s", strerror(errno));
                     return STREAMING_IO_ERROR;
                 }
-                str->total_bytes -= sz;
                 str->headers_sent = true;
             }
             if (!send_body) {
