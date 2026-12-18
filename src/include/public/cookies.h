@@ -51,6 +51,7 @@ typedef struct __MCFW_COOKIE_SETTINGS__ {
 })
 
 
+typedef struct __MCFW_HTTP_REQUEST__ HttpRequest;
 typedef struct __MCFW_HTTP_RESPONSE__ HttpResponse;
 
 bool cookie_set(HttpResponse* res, DStatic name, DStatic value, CookieSettings cs);
