@@ -1,0 +1,52 @@
+# CORE - PROTOCOL & ROUTING (Immediate)
+
+- CORS: Intercept OPTIONS preflight and inject Access-Control-* headers
+
+- Chunked receiving: Parse `Transfer-Encoding: chunked` for large payloads
+
+- Middleware + `req->user_ctx`: Global/prefix and per-route `MiddlewareFn` hooks (pairs with `sessions.h` / `jwt.h`)
+
+- Path Parameters: Wire `:param` segment matching (`RouteHandlerUIntFn` / `RouteHandlerIntFn` / `RouteHandlerStrFn`) in `router.c`
+
+- Streaming / SSE Response API: Chunked / `text/event-stream` writer on `HttpResponse*`
+
+
+
+# CORE - STATIC FILES & CACHING
+
+- Chunked sending for large files (prevent loading 1GB files into RAM)
+
+- ETags: Generation and `If-Match` / `If-None-Match` (304 Not Modified)
+
+- Timestamps: `Last-Modified` and `If-Modified-Since`
+
+- Range Requests: `Accept-Ranges` and `206 Partial Content` (Video seeking/Resuming)
+
+
+
+# CORE - INTERNAL MIDDLEWARE
+
+- Compression: Transparent gzip/deflate/brotli based on `Accept-Encoding`
+
+  (Ref: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression)
+
+
+ - UPDATE TO v1.0.0
+
+# OPTIONAL SUBMODULES (Opt-in headers)
+
+- Submodule system.
+
+- Sessions: Host-backed memory store, cookie binding, hot-reload safe
+
+- SSR (Server Side Rendering): Basic HTML templating engine
+
+- DB Drivers: Postgres/Redis clients (strictly decoupled from HTTP logic)
+
+
+
+# ASCLIB RUNTIME (Event Loop & I/O)
+
+- Threadpool: Offload blocking activities (bcrypt, heavy file I/O) from the event loop
+
+- Non-blocking Hooks: API to poll custom FDs (allows DB engines to yield to the event loop)
