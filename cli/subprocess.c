@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <sys/prctl.h>
 #include <signal.h>
 #include <errno.h>
 #include <string.h>
@@ -173,6 +174,9 @@ int run_subprocess(char* file, char** argv, int daemon, char* redir_stdout, char
             if (bytes_read != 1 || start != 'G') _exit(127);
         }
         child_default_signals();
+        if (!daemon) {
+            prctl(PR_SET_PDEATHSIG, SIGTERM);
+        }
 
         if (redir_stdout) {
             int new = open(redir_stdout, O_WRONLY | O_CREAT | O_APPEND, 0);
