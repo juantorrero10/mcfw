@@ -115,27 +115,53 @@ typedef struct {
 })
 
 #define DH_WRITE(_dheap, fmt, ...) do {\
-    (_dheap).count += snprintf((char*)((_dheap).h_ptr + (_dheap).count), (_dheap).capacity, fmt, __VA_ARGS__);\
+    while (1) {\
+        size_t __rem = ((_dheap).capacity > (_dheap).count) ? ((_dheap).capacity - (_dheap).count) : 0;\
+        int __n = snprintf(__rem ? (char*)((_dheap).h_ptr + (_dheap).count) : NULL, __rem, fmt, __VA_ARGS__);\
+        if (__n < 0) break;\
+        if ((size_t)__n < __rem) {\
+            (_dheap).count += (size_t)__n;\
+            break;\
+        }\
+        size_t __needed = (_dheap).count + (size_t)__n + 1;\
+        size_t __new_cap = (_dheap).capacity ? (_dheap).capacity : 64;\
+        while (__new_cap < __needed) __new_cap <<= 1;\
+        uint8_t* __new_ptr = realloc((_dheap).h_ptr, __new_cap);\
+        if (!__new_ptr) break;\
+        (_dheap).h_ptr = __new_ptr;\
+        (_dheap).capacity = __new_cap;\
+    }\
 } while (0)
 
 #define DS_WRITE(_dstatic, fmt, ...) do {\
-    (_dstatic).count += snprintf((char*)((_dstatic).s_ptr + (_dstatic).count), (_dstatic).capacity, fmt, __VA_ARGS__);\
+    if ((_dstatic).count < (_dstatic).capacity) {\
+        size_t __rem = (_dstatic).capacity - (_dstatic).count;\
+        int __n = snprintf((char*)((_dstatic).s_ptr + (_dstatic).count), __rem, fmt, __VA_ARGS__);\
+        if (__n > 0) {\
+            (_dstatic).count += ((size_t)__n >= __rem) ? (__rem - 1) : (size_t)__n;\
+        }\
+    }\
 } while (0)
 
 #define DH_ARGS(dheap) (int)((dheap).count), (char*)(dheap).h_ptr
 #define DS_ARGS(dstatic) (int)((dstatic).count), (char*)(dstatic).s_ptr
 
 // Conversion from DStatic or DHeap into DBuffer (pass by value, otherwise it wont work)
-#define DB_FROM(__buff) ({\
-    DBuffer __res; \
-    __typeof__(__buff) __val = (__buff);\
-    _Generic(__val, \
-        DHeap:   (__res.is_heap_alloced = true, __res.buff.hp = *(DHeap*)&(__val)), \
-        DStatic: (__res.is_heap_alloced = false, __res.buff.st = *(DStatic*)&(__val)), \
-        DBuffer: (__res = *(DBuffer*)&(__val)) \
-    );\
-    __res;\
-})
+static inline DBuffer __db_from_dheap(DHeap h) {
+    return (DBuffer){ .is_heap_alloced = true, .buff.hp = h };
+}
+static inline DBuffer __db_from_dstatic(DStatic s) {
+    return (DBuffer){ .is_heap_alloced = false, .buff.st = s };
+}
+static inline DBuffer __db_from_dbuf(DBuffer b) {
+    return b;
+}
+
+#define DB_FROM(__buff) _Generic((__buff), \
+    DHeap:   __db_from_dheap, \
+    DStatic: __db_from_dstatic, \
+    DBuffer: __db_from_dbuf \
+)(__buff)
 
 void dheap_concat(DHeap* v, const DStatic* s);
 bool dstatic_concat(DStatic* v, const DStatic* s);

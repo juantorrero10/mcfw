@@ -70,19 +70,37 @@ HttpStatusCode req_fill_core_headers(HttpRequest* restrict req, HttpContentType 
         return HTTP_BAD_REQUEST;
     }
 
+    // Reject unsupported Transfer-Encoding to prevent CL.TE / TE.CL smuggling
+    DStatic te = req_get_header_value_unchecked(req, DS_LIT("Transfer-Encoding"));
+    if (DS_IS_VALID(te)) {
+        return HTTP_BAD_REQUEST;
+    }
+
     // Content-Length
     req->core_headers.tx_encoding = TRANSFER_INMEDIATE;
     DStatic content_length = req_get_header_value_unchecked(req, DS_LIT("Content-Length"));
     req->core_headers.payload_len.content_length = 0;
 
     if (DS_IS_VALID(content_length)) {
-        char num_buff[32];
+        if (content_length.count == 0 || content_length.count > 20) {
+            mlog_info("2");
+            return HTTP_BAD_REQUEST;
+        }
+        char num_buff[24];
+        for (size_t i = 0; i < content_length.count; i++) {
+            unsigned char ch = ((const unsigned char*)content_length.s_ptr)[i];
+            if (ch < '0' || ch > '9') {
+                mlog_info("2");
+                return HTTP_BAD_REQUEST;
+            }
+            num_buff[i] = (char)ch;
+        }
+        num_buff[content_length.count] = '\0';
         req->core_headers.tx_encoding = TRANSFER_INMEDIATE;
-        memcpy(num_buff, content_length.s_ptr, MIN(content_length.count, 31));
-        num_buff[31] = '\0'; 
-        errno = 0; 
-        req->core_headers.payload_len.content_length = strtoull(num_buff, NULL, 10);
-        if (errno != 0) {
+        char* endptr = NULL;
+        errno = 0;
+        req->core_headers.payload_len.content_length = strtoull(num_buff, &endptr, 10);
+        if (errno != 0 || endptr != num_buff + content_length.count) {
             mlog_info("2");
             return HTTP_BAD_REQUEST;
         }
@@ -133,7 +151,12 @@ HttpStatusCode req_recv_headers(
 ) {
     // Expand arena to 16Kb (arena may include unused data from a previous request)
     size_t prev = arena->used;
-    (void)mcfw_arena_alloc(arena, MAX_HEADERS_SIZE - arena->used, false);
+    size_t target_hdr_sz = MIN(MAX_HEADERS_SIZE, arena->alloc_size);
+    if (target_hdr_sz > arena->used) {
+        if (!DS_IS_VALID(mcfw_arena_alloc(arena, target_hdr_sz - arena->used, false))) {
+            return HTTP_INTERNAL_SERVER_ERROR;
+        }
+    }
     *headers_buff = (DStatic){
         .s_ptr = arena->p,
         .count = prev,
@@ -228,6 +251,9 @@ __parse:
             * HEADER_HASHTABLE_CAPACITY, 
         true
         );
+    if (!DS_IS_VALID(ht_buff)) {
+        return HTTP_HEADERS_TOO_LARGE;
+    }
 
     memset(ht_buff.s_ptr, 0, ht_buff.capacity);
 
@@ -310,9 +336,12 @@ HttpStatusCode req_recv_body(
         ssize_t chunk_sz = io_timeout(ssize_t, asc_recv(client_fd, dst, ask_for), RECV_BODY_TIMEOUT, {
             return HTTP_REQUEST_TIMEOUT;
         });
-        if (chunk_sz < 0) {
-            mlog_warn("Couldn't receive from client <%d>: %s", client_fd, strerror(errno));
-            return HTTP_INTERNAL_SERVER_ERROR;
+        if (chunk_sz <= 0) {
+            if (chunk_sz < 0) {
+                mlog_warn("Couldn't receive from client <%d>: %s", client_fd, strerror(errno));
+                return HTTP_INTERNAL_SERVER_ERROR;
+            }
+            return HTTP_BAD_REQUEST;
         }
         body.count += chunk_sz;
 

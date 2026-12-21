@@ -6,10 +6,19 @@
 
 #ifdef BUFFERS_IMPLEMENTATION
 void dheap_concat(DHeap* v, const DStatic* s) {
-    if (v->count + s->count > v->capacity) {
-        DH_GROW(v);
+    if (!s || s->count == 0 || !s->s_ptr) return;
+    if (v->capacity == 0) {
+        v->capacity = 64;
+        v->h_ptr = malloc(v->capacity);
+        if (!v->h_ptr) {
+            v->capacity = 0;
+            return;
+        }
     }
-    //SIGSEGV
+    while (v->count + s->count > v->capacity) {
+        DH_GROW(v);
+        if (!v->h_ptr) return;
+    }
     memcpy(v->h_ptr + v->count, s->s_ptr, s->count);
     v->count += s->count;
 }

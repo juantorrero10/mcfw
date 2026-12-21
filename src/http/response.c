@@ -106,17 +106,20 @@ void res_set_req_headers(HttpResponse* res, bool keep_alive, DStatic req_Range){
 }
 
 void res_allocate_headers(HttpResponse* res, Arena* arena) {
-    DStatic b = mcfw_arena_alloc(arena, 
-        MIN(
-            arena->alloc_size - arena->used - 16,
-            MAX_RES_HEADER_COUNT * sizeof(struct HttpHeader)
-        ),
-        true
-    );
+    size_t avail = (arena->alloc_size > arena->used + 16)
+        ? (arena->alloc_size - arena->used - 16)
+        : 0;
+    DStatic b = avail > 0
+        ? mcfw_arena_alloc(
+            arena,
+            MIN(avail, MAX_RES_HEADER_COUNT * sizeof(struct HttpOwnedHeader)),
+            true
+        )
+        : DS_EMPTY();
     res->response_headers = (struct HttpHeaderArray){
         .data = b.s_ptr,
         .count = 0,
-        .capacity = b.capacity / sizeof(struct HttpHeader)
+        .capacity = DS_IS_VALID(b) ? (b.capacity / sizeof(struct HttpOwnedHeader)) : 0
     };
 }
 
@@ -200,6 +203,9 @@ static inline DStatic get_extension(const DStatic* file_name) {
 }
 
 static inline DStatic get_file_name(const DStatic* file_name) {
+    if (!file_name || !file_name->s_ptr || file_name->count == 0) {
+        return DS_EMPTY();
+    }
     char* ptr = file_name->s_ptr + file_name->count - 1;
     while(ptr != file_name->s_ptr) { 
         if (*ptr == '/') { ptr++; break; }
@@ -247,11 +253,15 @@ _Public_ void res_set_content_file(
     }
 
     if (downloadable) {
-        uint8_t buff[1024];
-        DStatic ds = DS_FROM(buff, 0, 1024);
         DStatic fn = get_file_name(&file_path);
-        DS_WRITE(ds, "attachment; filename=\"%.*s\"", DS_ARGS(fn));
-        res_add_header(res, DS_LIT("Content-Disposition"), ds);
+        DHeap dh = DH_NEW(fn.count + 32);
+        if (DH_IS_VALID(dh)) {
+            DH_WRITE(dh, "attachment; filename=\"%.*s\"", DS_ARGS(fn));
+            bool added = res_add_header(res, DS_LIT("Content-Disposition"), dh);
+            if (!added) {
+                DH_FREE(dh);
+            }
+        }
     }
 }
 

@@ -4,7 +4,7 @@
 #define _GNU_SOURCE
 
 #define MCFW_VERSION_TAG "dev"
-#define MCFW_VERSION "v0.5.2"
+#define MCFW_VERSION "v0.5.3"
 
 /**
  * @brief This function is accesible to the user application.
