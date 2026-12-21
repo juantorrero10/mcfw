@@ -170,8 +170,9 @@ extern char g_cstr_buff[];
 
 #define make_cstr(_ds) ({\
     DStatic __val = (_ds);\
-    memcpy(g_cstr_buff, __val.s_ptr, __val.count);\
-    g_cstr_buff[__val.count] = '\0';\
+    size_t __len = __val.count < 4095 ? __val.count : 4095;\
+    if (__val.s_ptr && __len > 0) memcpy(g_cstr_buff, __val.s_ptr, __len);\
+    g_cstr_buff[__len] = '\0';\
     g_cstr_buff;\
 })
 
