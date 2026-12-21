@@ -27,18 +27,17 @@ void mcfw_arena_reset(Arena* a) { a->used = 0; }
 #define ALIGN 3
 #define ALIGN_TO(var, align) var += ((1 << (align)) - ((var) & ((1 << (align)) - 1))) & ((1 << align) - 1);
 DStatic mcfw_arena_alloc(Arena* a, size_t sz, bool align) { 
+    size_t aligned_used = a->used;
     if (align) {
-        ALIGN_TO(a->used, ALIGN);
+        ALIGN_TO(aligned_used, ALIGN);
         ALIGN_TO(sz, ALIGN);
     }
-    size_t new_used = a->used + sz;
-    if (new_used > a->alloc_size) {
-        printf("new used: %zu\n", new_used);
-        printf("alloc sz: %zu\n", a->alloc_size);
-        assert(new_used <= a->alloc_size);
+    if (sz > a->alloc_size || aligned_used > a->alloc_size - sz) {
+        return DS_EMPTY();
     }
-    DStatic ret = DS_FROM(a->p + a->used, 0, new_used - a->used);
-    a->used = new_used;
+    a->used = aligned_used;
+    DStatic ret = DS_FROM(a->p + a->used, 0, sz);
+    a->used += sz;
     return ret;
 }
 #undef ALING

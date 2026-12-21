@@ -47,20 +47,32 @@ static HttpStatusCode router_get_file_static_dir(
     ) 
         return HTTP_METHOD_NOT_ALLOWED;
 
-    // Dont allow to scape the dir 
-    if (memmem(req->path.s_ptr, req->path.count, "/../", 4)) return HTTP_NOT_FOUND;
+    // Dont allow to escape the dir (reject .. segments, backslashes, NUL bytes)
+    if (memchr(req->path.s_ptr, '\\', req->path.count) ||
+        memchr(req->path.s_ptr, '\0', req->path.count) ||
+        memmem(req->path.s_ptr, req->path.count, "/../", 4) ||
+        (req->path.count >= 3 && memcmp((char*)req->path.s_ptr + req->path.count - 3, "/..", 3) == 0) ||
+        (req->path.count == 2 && memcmp(req->path.s_ptr, "..", 2) == 0)) {
+        return HTTP_NOT_FOUND;
+    }
 
     // Concat the dir path with the request path - the prefix
     DStatic no_prefix = DS_VIEW((uint8_t*)req->path.s_ptr, best_match->prefix.count, req->path.count);
 
     
-    // Allocate buffer (+ 11 for potential /index.html)
+    // Allocate buffer (+ 11 for potential /index.html); must also fit make_cstr's 4096-byte buffer
     size_t sz_needed = no_prefix.count + best_match->dir_path.count + 11;
+    if (sz_needed >= 4096) {
+        return HTTP_NOT_FOUND;
+    }
     // Out of memory
     if (arena->used + sz_needed + 7 > arena->alloc_size) {
         return HTTP_INTERNAL_SERVER_ERROR;
     }
     *file_path = mcfw_arena_alloc(arena, sz_needed, true);
+    if (!DS_IS_VALID(*file_path)) {
+        return HTTP_INTERNAL_SERVER_ERROR;
+    }
     dstatic_concat(file_path, &best_match->dir_path);
     dstatic_concat(file_path, &no_prefix);
 
@@ -71,7 +83,11 @@ static HttpStatusCode router_get_file_static_dir(
 
     if (S_ISDIR(fs.st_mode)) {
         DStatic s;
-        if ((((char*)no_prefix.s_ptr)[no_prefix.count - 1] == '/')) {
+        bool ends_with_slash = (no_prefix.count > 0)
+            ? (((char*)no_prefix.s_ptr)[no_prefix.count - 1] == '/')
+            : (best_match->dir_path.count > 0 &&
+               ((char*)best_match->dir_path.s_ptr)[best_match->dir_path.count - 1] == '/');
+        if (ends_with_slash) {
             s = DS_LIT("index.html");
         } else {
             s = DS_LIT("/index.html");
