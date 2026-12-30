@@ -63,7 +63,7 @@ static void res_consume_headers(HttpResponse* res) {
     if (res->keep_alive == true) {
         DS_WRITE(*buff, 
             "Keep-Alive: timeout=%d, max=%d\r\n",
-            RECV_HEADER_TIMEOUT / 1000, MAX_REQ_PER_CONNECTION 
+            (int)(RECV_HEADER_TIMEOUT / 1000), MAX_REQ_PER_CONNECTION 
         );
     }
     DStatic crlf = DS_LIT("\r\n");

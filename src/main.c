@@ -7,6 +7,12 @@
 mcfw_arg_config ARG_FLAGS = {0};
 app_config* APP_CONFIG_STRUCT = NULL;
 
+uint64_t TOTAL_HEADER_TIMEOUT = DEFAULT_TOTAL_HEADER_TIMEOUT;
+uint64_t RECV_HEADER_TIMEOUT  = DEFAULT_RECV_HEADER_TIMEOUT;
+uint64_t TOTAL_BODY_TIMEOUT   = DEFAULT_TOTAL_BODY_TIMEOUT;
+uint64_t RECV_BODY_TIMEOUT    = DEFAULT_RECV_BODY_TIMEOUT;
+uint64_t SEND_TIMEOUT         = DEFAULT_SEND_TIMEOUT;
+
 char STR_SCRATCH[4096] = {0};
 const REnum* CACHED_ENUM_REQ_KIND = NULL;
 const REnum* CACHED_ENUM_STR_STATUS = NULL;
@@ -15,6 +21,7 @@ const REnum* CACHED_ENUM_CONTENT_TYPE = NULL;
 
 
 static app_config* load_config();
+static void apply_timeout_config(const app_config* cfg);
 static void __free_config();
 static void parse_args(int argc, const char** argv);
 
@@ -24,6 +31,7 @@ int main(int argc, const char** argv) {
 
     parse_args(argc, argv);
     g_app_config = load_config();
+    apply_timeout_config(g_app_config);
     mlog_info("loaded config");
     
     atexit(__free_config);
@@ -62,6 +70,17 @@ void parse_args(int argc, const char** argv) {
     }
 }
 
+
+static void apply_timeout_config(const app_config* cfg) {
+    if (!cfg || !cfg->timeouts.is_some) return;
+
+    const __timeouts_field* t = &cfg->timeouts.data;
+    if (t->total_header_ms.is_some) TOTAL_HEADER_TIMEOUT = t->total_header_ms.data;
+    if (t->recv_header_ms.is_some)  RECV_HEADER_TIMEOUT  = t->recv_header_ms.data;
+    if (t->total_body_ms.is_some)   TOTAL_BODY_TIMEOUT   = t->total_body_ms.data;
+    if (t->recv_body_ms.is_some)    RECV_BODY_TIMEOUT    = t->recv_body_ms.data;
+    if (t->send_ms.is_some)         SEND_TIMEOUT         = t->send_ms.data;
+}
 
 static void __free_config() {
     refl_generic_destructor(refl_fetch_struct(APP_CONFIG_TYPE), g_app_config);

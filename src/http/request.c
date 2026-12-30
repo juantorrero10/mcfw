@@ -1,5 +1,11 @@
 #include <private/mcfw.h>
+#include <time.h>
 
+static inline uint64_t req_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+}
 
 #define MIN(a, b) ((a) < (b))? (a) : (b)
 
@@ -166,7 +172,7 @@ HttpStatusCode req_recv_headers(
     struct phr_header temp_phr_headers[MAX_REQ_HEADER_COUNT];
     memset(temp_phr_headers, 0, sizeof(struct phr_header) * MAX_REQ_HEADER_COUNT);
 
-    time_t curr_time = time(NULL);
+    uint64_t curr_time = req_now_ms();
     ssize_t previous_count = 0;
 
     if (headers_buff->count > 0) {
@@ -199,7 +205,7 @@ __recv_att:
     headers_buff->count += sz;
 
     // Check for total timeout
-    if (time(NULL) - curr_time > TOTAL_HEADER_TIMEOUT) {
+    if (req_now_ms() - curr_time > TOTAL_HEADER_TIMEOUT) {
         return HTTP_REQUEST_TIMEOUT;
     }
 
@@ -328,7 +334,7 @@ HttpStatusCode req_recv_body(
         DStatic body_part = DS_VIEW(unused_data->s_ptr, 0, MIN(unused_data->count, content_length));
         dheap_concat(&body, &body_part);
     }
-    time_t starting_time = time(NULL);
+    uint64_t starting_time = req_now_ms();
 
     while (body.count < body.capacity) {
         void* dst = body.h_ptr + body.count;
@@ -346,7 +352,7 @@ HttpStatusCode req_recv_body(
         body.count += chunk_sz;
 
         // Check for total timeout
-        if (time(NULL) - starting_time > TOTAL_HEADER_TIMEOUT) {
+        if (req_now_ms() - starting_time > TOTAL_BODY_TIMEOUT) {
             return HTTP_REQUEST_TIMEOUT;
         }
     }
