@@ -30,6 +30,18 @@ extern uint32_t APP_CURR_VERSION;
 
 extern char STR_SCRATCH[4096];
 
+#define TOTAL_HEADER_TIMEOUT g_total_header_timeout
+#define RECV_HEADER_TIMEOUT  g_recv_header_timeout
+#define TOTAL_BODY_TIMEOUT   g_total_body_timeout
+#define RECV_BODY_TIMEOUT    g_recv_body_timeout
+#define SEND_TIMEOUT         g_send_timeout
+
+extern uint64_t TOTAL_HEADER_TIMEOUT;
+extern uint64_t RECV_HEADER_TIMEOUT;
+extern uint64_t TOTAL_BODY_TIMEOUT;
+extern uint64_t RECV_BODY_TIMEOUT;
+extern uint64_t SEND_TIMEOUT;
+
 extern const int req_deserializing_lut[];
 extern const int req_serializing_lut[];
 extern char* str_response_type_lut[];

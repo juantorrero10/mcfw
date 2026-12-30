@@ -26,8 +26,18 @@ REFLECT(struct) {
 }__host_field;
 
 REFLECT(struct) {
+    OPTION(u64) total_header_ms;
+    OPTION(u64) recv_header_ms;
+    OPTION(u64) total_body_ms;
+    OPTION(u64) recv_body_ms;
+    OPTION(u64) send_ms;
+} __timeouts_field;
+DECL_OPTION(__timeouts_field);
+
+REFLECT(struct) {
     __app_field app;
     __host_field host;
+    OPTION(__timeouts_field) timeouts;
 } app_config;
 
 #define APP_CONFIG_TYPE "app_config"
@@ -47,13 +57,13 @@ REFLECT(struct) {
 #define RECV_BUFF_SIZE 32 * 1024        // 32KB 
 #define MAX_BODY_SIZE 1024 * 1024       // 1 MB
 
-#define TOTAL_HEADER_TIMEOUT 5000
-#define RECV_HEADER_TIMEOUT 2000
+#define DEFAULT_TOTAL_HEADER_TIMEOUT 5000
+#define DEFAULT_RECV_HEADER_TIMEOUT  2000
 
-#define TOTAL_BODY_TIMEOUT 30000
-#define RECV_BODY_TIMEOUT 5000
+#define DEFAULT_TOTAL_BODY_TIMEOUT   30000
+#define DEFAULT_RECV_BODY_TIMEOUT    5000
 
-#define SEND_TIMEOUT 2000
+#define DEFAULT_SEND_TIMEOUT         2000
 
 #define MAX_REQ_PER_CONNECTION 100
 
